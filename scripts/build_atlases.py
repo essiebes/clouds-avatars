@@ -24,6 +24,11 @@ def load_layout(path: Path) -> dict:
     size = layout["size"]
     if type(size) is not int or not 1 <= size <= 8192:
         raise ValueError("Atlas size must be an integer between 1 and 8192")
+    outputs = layout["output_sizes"]
+    if not outputs or any(type(v) is not int or not 1 <= v <= 8192 for v in outputs):
+        raise ValueError("Output sizes must be integers between 1 and 8192")
+    if len(set(outputs)) != len(outputs):
+        raise ValueError("Output sizes must be unique")
     if layout["pixel_origin"] != "bottom-left":
         raise ValueError("Island coordinates must use bottom-left pixel origin")
     ImageColor.getrgb(layout["background"])
@@ -56,6 +61,9 @@ def load_layout(path: Path) -> dict:
             for rect in group["islands"]:
                 if len(rect) != 4 or any(type(v) is not int for v in rect):
                     raise ValueError("Islands must be integer [x, y, width, height] arrays")
+                for output in outputs:
+                    if any(v * output % size != 0 for v in rect + [gap, padding]):
+                        raise ValueError(f"Island, gap and padding must scale to whole pixels at {output}px")
                 x, y, w, h = rect
                 if w <= 0 or h <= 0 or min(x, y) < padding or max(x + w, y + h) > size - padding:
                     raise ValueError(f"Island or edge padding outside atlas: {rect}")
@@ -146,20 +154,22 @@ def paste_slot(atlas: Image.Image, path: Path | None,
     return content
 
 
-def render_page(root: Path, stage: Path, definition: dict, page: int,
+def render_page(root: Path, stage: Path, definition: dict, page: int, size: int,
                 groups: dict[str, list[Path]], layout: dict, hashes: dict[str, str]) -> dict:
-    size = layout["size"]
+    reference_size = layout["size"]
+    padding = definition["padding"] * size // reference_size
     atlas = Image.new("RGB", (size, size), layout["background"])
     slots = []
     for group in definition["groups"]:
         category = group["folder"]
         rects = group["islands"]
         images = groups[category]
-        for index, rect in enumerate(rects):
+        for index, reference_rect in enumerate(rects):
+            rect = tuple(v * size // reference_size for v in reference_rect)
             ordinal = page * len(rects) + index
             path = images[ordinal % len(images)] if images else None
             source = path.relative_to(root).as_posix() if path else None
-            content = paste_slot(atlas, path, rect, definition["padding"],
+            content = paste_slot(atlas, path, rect, padding,
                                  group["fit"], tuple(group["centering"]), layout["background"])
             x, y, width, height = rect
             slots.append({
@@ -171,10 +181,13 @@ def render_page(root: Path, stage: Path, definition: dict, page: int,
                 "content_rect_in_slot_top_left": list(content), "image_rotation_degrees": 0,
                 "fit": group["fit"], "centering": group["centering"],
             })
-    filename = f"{definition['name']}-{page + 1:03d}.png"
+    resolution = f"{size // 1024}k" if size % 1024 == 0 else f"{size}px"
+    filename = f"{definition['name']}-{resolution}-{page + 1:03d}.png"
     atlas.save(stage / filename, optimize=True)
     atlas.close()
-    return {"file": filename, "page": page + 1, "slots": slots}
+    return {"file": filename, "page": page + 1, "atlas_size": size,
+            "gap_pixels": definition["gap"] * size // reference_size,
+            "padding_pixels": padding, "slots": slots}
 
 
 def build(root: Path, output: Path, config: Path | None = None) -> dict:
@@ -201,12 +214,14 @@ def build(root: Path, output: Path, config: Path | None = None) -> dict:
         for atlas in layout["atlases"]:
             count = max(math.ceil(len(groups[g["folder"]]) / len(g["islands"]))
                         for g in atlas["groups"])
-            pages.extend(render_page(root, stage, atlas, i, groups, layout, hashes)
-                         for i in range(count))
+            for size in layout["output_sizes"]:
+                pages.extend(render_page(root, stage, atlas, i, size, groups, layout, hashes)
+                             for i in range(count))
         included = {s["source"] for page in pages for s in page["slots"] if s["source"]}
         if included != set(hashes):
             raise RuntimeError("Coverage check failed: not every input was included")
-        manifest = {"schema_version": 2, "atlas_size": layout["size"],
+        manifest = {"schema_version": 3, "layout_reference_size": layout["size"],
+                    "output_sizes": layout["output_sizes"],
                     "background": layout["background"], "image_orientation": "upright (EXIF applied)",
                     "layout": layout, "input_counts": {k: len(v) for k, v in groups.items()},
                     "unique_images_included": len(included), "pages": pages}

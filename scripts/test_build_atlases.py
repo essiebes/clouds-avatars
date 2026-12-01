@@ -45,21 +45,39 @@ class AtlasTests(unittest.TestCase):
         output = self.root / "generated"
         manifest = builder.build(self.root, output)
         self.assertEqual(manifest["unique_images_included"], 11)
-        self.assertEqual(len(manifest["pages"]), 4)
-        page = manifest["pages"][0]
-        with Image.open(output / page["file"]) as atlas:
-            r = page["slots"][4]["rect_top_left"]
-            self.assertEqual(atlas.size, (4096, 4096))
-            x, y = r["x"], r["y"]
-            self.assertEqual(atlas.getpixel((x + 600, y + 100)), (0, 0, 255))
-            self.assertEqual(atlas.getpixel((x + 600, y + 1100)), (255, 0, 0))
-            self.assertEqual(atlas.getpixel((x - 2, y + 100)), atlas.getpixel((x, y + 100)))
+        self.assertEqual(len(manifest["pages"]), 8)
+        small_pages = [p for p in manifest["pages"] if p["file"].startswith("posters-small-")]
+        for page in small_pages:
+            with Image.open(output / page["file"]) as atlas:
+                r = page["slots"][4]["rect_top_left"]
+                self.assertEqual(atlas.size, (page["atlas_size"], page["atlas_size"]))
+                x, y = r["x"], r["y"]
+                scale = page["atlas_size"] // 2048
+                self.assertEqual(atlas.getpixel((x + 300 * scale, y + 50 * scale)), (0, 0, 255))
+                self.assertEqual(atlas.getpixel((x + 300 * scale, y + 550 * scale)), (255, 0, 0))
+                self.assertEqual(atlas.getpixel((x - scale, y + 50 * scale)),
+                                 atlas.getpixel((x, y + 50 * scale)))
+        self.assertEqual(small_pages[0]["slots"][0]["uv_rect"], small_pages[2]["slots"][0]["uv_rect"])
         for category in self.folders:
             for path in (self.root / category).iterdir():
                 path.unlink()
         empty = builder.build(self.root, output)
         self.assertEqual(empty["pages"], [])
         self.assertEqual(list(output.glob("*.png")), [])
+
+    def test_2k_only_and_scaled_layout(self):
+        self.layout["output_sizes"] = [2048]
+        (self.root / "atlas-layout.json").write_text(json.dumps(self.layout))
+        self.picture("Small Posters", "square.png")
+        manifest = builder.build(self.root, self.root / "generated")
+        self.assertEqual(len(manifest["pages"]), 1)
+        page = manifest["pages"][0]
+        self.assertEqual(page["file"], "posters-small-2k-001.png")
+        self.assertEqual(page["gap_pixels"], 2)
+        self.assertEqual(page["padding_pixels"], 1)
+        self.assertEqual(page["slots"][0]["rect_bottom_left"],
+                         {"x": 2, "y": 2, "width": 715, "height": 1020})
+        self.assertFalse(list((self.root / "generated").glob("*-4k-*.png")))
 
     def test_corrupt_input_preserves_previous_build(self):
         output = self.root / "generated"
@@ -137,6 +155,7 @@ class AtlasTests(unittest.TestCase):
 
     def test_config_controls_rendered_layout_and_fit(self):
         self.layout["size"] = 128
+        self.layout["output_sizes"] = [128]
         for atlas in self.layout["atlases"]:
             atlas["gap"], atlas["padding"] = 4, 2
             for index, group in enumerate(atlas["groups"]):

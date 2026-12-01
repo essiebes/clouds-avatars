@@ -1,5 +1,6 @@
 {
   "size": 4096,
+  "output_sizes": [2048, 4096],
   "pixel_origin": "bottom-left",
   "background": "#ffffff",
   "atlases": [

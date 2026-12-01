@@ -2,8 +2,8 @@
 
 Sample images use the [Pexels License](https://www.pexels.com/license/).
 
-- [674010](https://www.pexels.com/photo/674010/) — Anjana C
-- [1366919](https://www.pexels.com/photo/1366919/) — eberhard grossgasteiger
-- [167964](https://www.pexels.com/photo/167964/) — lalesh aldarwish
-- [4253652](https://www.pexels.com/photo/4253652/) — Aneena Babu
-- [5832066](https://www.pexels.com/photo/5832066/) — Pankaj Dewangan
+- [145939](https://www.pexels.com/photo/145939/) — Flickr
+- [1661179](https://www.pexels.com/photo/1661179/) — Roshan Kamath
+- [443446](https://www.pexels.com/photo/443446/) — eberhard grossgasteiger
+- [33044](https://www.pexels.com/photo/33044/) — Pixabay
+- [2325446](https://www.pexels.com/photo/2325446/) — Francesco Ungaro

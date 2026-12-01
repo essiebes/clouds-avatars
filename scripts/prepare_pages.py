@@ -8,6 +8,8 @@ import shutil
 import sys
 import tempfile
 
+from PIL import Image
+
 MARKER = ".poster-pages-output"
 MARKER_CONTENT = "poster-pages-generator-v1\n"
 
@@ -26,11 +28,17 @@ def prepare(generated: Path, output: Path, revision: str) -> dict:
     files = []
     for page in manifest["pages"]:
         name = page["file"]
-        if not re.fullmatch(r"posters-(small|large)-[0-9]{3,}\.png", name):
+        match = re.fullmatch(r"posters-(small|large)-(2k|4k)-[0-9]{3,}\.png", name)
+        if not match:
             raise ValueError(f"Unexpected atlas filename: {name!r}")
         path = generated / name
         if not path.is_file() or path.is_symlink():
             raise ValueError(f"Missing or linked atlas: {path}")
+        expected = 2048 if match[2] == "2k" else 4096
+        with Image.open(path) as image:
+            if image.size != (expected, expected) or page["atlas_size"] != expected:
+                raise ValueError(f"Atlas dimensions do not match filename/manifest: {name}")
+            image.verify()
         files.append(path)
     manifest["build_revision"] = revision
     manifest["image_path_base"] = "relative to manifest.json URL"

@@ -9,11 +9,13 @@ Enable **Settings → Pages → Source: GitHub Actions** first.
 | Medium Posters | 4 portraits, sharing the small atlas | 1430 × 2040 |
 | Large Posters | 2 landscapes, separate atlas | 4088 × 2040 |
 
-Atlases are 4096 × 4096 with fixed UV regions. Small/medium islands have 4px
-between them; large islands retain their existing 8px gap. Edges are padded.
+Atlases render directly at 2K and 4K. `output_sizes: [2048, 4096]` selects the
+resolutions; use `[2048]` for 2K only. Both preserve the same normalized UVs.
+Small/medium gaps are 2px at 2K and 4px at 4K; large gaps are 4px/8px. Edges are
+padded at each resolution. VRChat's downloader requires the 2K URLs.
 
-`atlas-layout.json` defines atlas size, padding and islands as `[x, y, width,
-height]` in bottom-left pixels. Each group sets `fit`:
+`atlas-layout.json` defines reference size, padding and islands as `[x, y, width,
+height]` in bottom-left pixels. These scale to each output size. Each group sets `fit`:
 
 - `cover`: fill the island with an aspect-preserving crop (default).
 - `fit`: show the whole image with background padding.
@@ -53,10 +55,10 @@ do not store other files there. `--output` selects an alternate output directory
 Atlas URLs stay fixed across deployments:
 
 ```text
-https://<owner>.github.io/<repository>/posters-small-001.png
-https://<owner>.github.io/<repository>/posters-small-002.png
-https://<owner>.github.io/<repository>/posters-large-001.png
-https://<owner>.github.io/<repository>/posters-large-002.png
+https://<owner>.github.io/<repository>/posters-small-2k-001.png
+https://<owner>.github.io/<repository>/posters-small-4k-001.png
+https://<owner>.github.io/<repository>/posters-large-2k-001.png
+https://<owner>.github.io/<repository>/posters-large-4k-001.png
 ```
 
 UdonSharp can use preconfigured URLs without reading a manifest. Page numbering
