@@ -12,9 +12,19 @@ Enable **Settings → Pages → Source: GitHub Actions** first.
 Atlases are 4096 × 4096 with fixed UV regions. Small/medium islands have 4px
 between them; large islands retain their existing 8px gap. Edges are padded.
 
+`atlas-layout.json` defines atlas size, padding and islands as `[x, y, width,
+height]` in bottom-left pixels. Each group sets `fit`:
+
+- `cover`: fill the island with an aspect-preserving crop (default).
+- `fit`: show the whole image with background padding.
+
+`centering: [0.5, 0.5]` centers the crop/padding; `[0, 0]` aligns top-left and
+`[1, 1]` bottom-right. Neither mode stretches or tiles images. Layout changes
+must match the Unity UVs; changing fitting alone needs no mesh update.
+Invalid layouts, overlapping islands and insufficient gaps fail the build.
+
 PNG, JPEG, WebP, BMP and single-frame TIFF are supported, including subfolders.
-Files are sorted by path. Images stay upright and fit without cropping or
-stretching; unused space is white. Supply sRGB artwork.
+Files are sorted by path. Images stay upright. Supply sRGB artwork.
 
 Overflow creates more pages so every image appears at least once. Shorter
 categories repeat to fill slots; empty categories remain white.

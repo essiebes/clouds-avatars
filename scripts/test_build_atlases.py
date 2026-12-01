@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -14,7 +15,11 @@ class AtlasTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="poster-tests-")
         self.root = Path(self.temp.name)
-        for category in builder.GROUPS:
+        config = Path(__file__).resolve().parents[1] / "atlas-layout.json"
+        self.layout = builder.load_layout(config)
+        self.folders = [g["folder"] for a in self.layout["atlases"] for g in a["groups"]]
+        (self.root / "atlas-layout.json").write_bytes(config.read_bytes())
+        for category in self.folders:
             (self.root / category).mkdir()
 
     def tearDown(self):
@@ -49,7 +54,7 @@ class AtlasTests(unittest.TestCase):
             self.assertEqual(atlas.getpixel((x + 600, y + 100)), (0, 0, 255))
             self.assertEqual(atlas.getpixel((x + 600, y + 1100)), (255, 0, 0))
             self.assertEqual(atlas.getpixel((x - 2, y + 100)), atlas.getpixel((x, y + 100)))
-        for category in builder.GROUPS:
+        for category in self.folders:
             for path in (self.root / category).iterdir():
                 path.unlink()
         empty = builder.build(self.root, output)
@@ -97,11 +102,55 @@ class AtlasTests(unittest.TestCase):
             self.assertEqual(loaded.size, (10, 30))
 
     def test_small_gap_and_equal_sizes(self):
-        self.assertEqual(builder.MEDIUM[1][0] - (builder.MEDIUM[0][0] + builder.MEDIUM[0][2]), 4)
-        self.assertEqual(builder.MEDIUM[2][1] - (builder.MEDIUM[0][1] + builder.MEDIUM[0][3]), 4)
-        self.assertEqual(builder.SMALL[1][1] - (builder.SMALL[0][1] + builder.SMALL[0][3]), 4)
-        self.assertEqual({r[2:] for r in builder.MEDIUM}, {(1430, 2040)})
-        self.assertEqual({r[2:] for r in builder.SMALL}, {(1212, 1212)})
+        groups = {g["folder"]: g["islands"] for a in self.layout["atlases"] for g in a["groups"]}
+        medium, small = groups["Medium Posters"], groups["Small Posters"]
+        self.assertEqual(medium[1][0] - (medium[0][0] + medium[0][2]), 4)
+        self.assertEqual(medium[2][1] - (medium[0][1] + medium[0][3]), 4)
+        self.assertEqual(small[1][1] - (small[0][1] + small[0][3]), 4)
+        self.assertEqual({tuple(r[2:]) for r in medium}, {(1430, 2040)})
+        self.assertEqual({tuple(r[2:]) for r in small}, {(1212, 1212)})
+
+    def test_cover_crops_without_distortion(self):
+        path = self.root / "Small Posters" / "wide.png"
+        with Image.new("RGB", (300, 100), "red") as image:
+            image.paste("blue", (100, 0, 200, 100))
+            image.save(path)
+        with Image.new("RGB", (100, 100), "white") as atlas:
+            content = builder.paste_slot(atlas, path, (0, 0, 100, 100), 0, "cover")
+            self.assertEqual(content, (0, 0, 100, 100))
+            self.assertEqual(atlas.getpixel((50, 50)), (0, 0, 255))
+            self.assertEqual(atlas.getpixel((10, 10)), (0, 0, 255))
+            builder.paste_slot(atlas, path, (0, 0, 100, 100), 0, "cover", (0, 0.5))
+            self.assertEqual(atlas.getpixel((50, 50)), (255, 0, 0))
+
+    def test_rejects_invalid_layout(self):
+        path = self.root / "atlas-layout.json"
+        self.layout["atlases"][0]["groups"][0]["fit"] = "stretch"
+        path.write_text(json.dumps(self.layout))
+        with self.assertRaises(ValueError):
+            builder.load_layout(path)
+        self.layout["atlases"][0]["groups"][0]["fit"] = "cover"
+        self.layout["atlases"][0]["groups"][0]["islands"][1][0] -= 1
+        path.write_text(json.dumps(self.layout))
+        with self.assertRaises(ValueError):
+            builder.load_layout(path)
+
+    def test_config_controls_rendered_layout_and_fit(self):
+        self.layout["size"] = 128
+        for atlas in self.layout["atlases"]:
+            atlas["gap"], atlas["padding"] = 4, 2
+            for index, group in enumerate(atlas["groups"]):
+                group["fit"] = "fit"
+                group["islands"] = [[4 + 60 * index, 4, 40, 40]]
+        (self.root / "atlas-layout.json").write_text(json.dumps(self.layout))
+        self.picture("Small Posters", "wide.png", (80, 20))
+        manifest = builder.build(self.root, self.root / "generated")
+        slot = manifest["pages"][0]["slots"][1]
+        self.assertEqual(slot["content_rect_in_slot_top_left"], [0, 15, 40, 10])
+        self.assertEqual(slot["rect_bottom_left"]["x"], 64)
+        self.assertEqual(slot["fit"], "fit")
+        with Image.open(self.root / "generated" / manifest["pages"][0]["file"]) as atlas:
+            self.assertEqual(atlas.size, (128, 128))
 
 
 if __name__ == "__main__":
