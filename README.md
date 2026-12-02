@@ -34,20 +34,20 @@ categories repeat to fill slots; empty categories remain white.
 ## Avatar pedestals
 
 Edit the root `avatars.csv` to change the displayed avatars. Each row is
-`name;avtr_UUID`, using a real VRChat avatar ID. The name is just a readable label;
+`name,avtr_UUID`, using a real VRChat avatar ID. The name is just a readable label;
 rows fill the Unity Inspector pedestal list in order, left to right and then
 top to bottom. Names do not need to match GameObjects and may repeat.
 
-- Save as UTF-8 with a semicolon delimiter. The optional `name;id` header comes
+- Save as UTF-8 with a comma delimiter. The optional `name,id` header comes
   first. Header and `#` comments do not consume pedestal slots.
-- Blank rows, `;` rows, empty IDs and malformed rows occupy their position and
+- Blank rows, `,` rows, empty IDs and malformed rows occupy their position and
   use the shared **Fallback Avatar ID** with selection disabled. They do not
   shift later rows. Missing rows also use the fallback; extra rows are ignored.
 - Valid IDs enable selection. An empty/header-only CSV puts all pedestals into
   fallback mode. Download failure leaves scene IDs/settings untouched; after a
   previous successful load, failure retains that last state.
 - Use `avtr_` plus a UUID in `8-4-4-4-12` hex format. Avoid multiline cells or
-  embedded semicolons.
+  embedded commas.
 - Keep the CSV within 65,536 UTF-16 characters and 512 lines, including comments,
   blank lines and a trailing newline. LF, CRLF and CR endings are accepted.
 
