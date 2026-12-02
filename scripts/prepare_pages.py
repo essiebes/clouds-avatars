@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a Pages site with stable atlas URLs."""
+"""Prepare a Pages site with stable atlas and avatar CSV URLs."""
 import argparse
 import json
 from pathlib import Path
@@ -12,9 +12,20 @@ from PIL import Image
 
 MARKER = ".poster-pages-output"
 MARKER_CONTENT = "poster-pages-generator-v1\n"
+AVATARS = Path(__file__).resolve().parents[1] / "avatars.csv"
 
 
-def prepare(generated: Path, output: Path, revision: str) -> dict:
+def validate_avatars(content: bytes) -> None:
+    """Check document limits only; the Unity loader handles individual bad rows."""
+    text = content.decode("utf-8")
+    if len(text.encode("utf-16-le")) // 2 > 65_536:
+        raise ValueError("avatars.csv exceeds 65,536 UTF-16 characters")
+    lines = re.split(r"\r\n|\r|\n", text.removeprefix("﻿"))
+    if len(lines) > 512:
+        raise ValueError("avatars.csv exceeds 512 lines (including a trailing empty line)")
+
+
+def prepare(generated: Path, output: Path, revision: str, avatars: Path = AVATARS) -> dict:
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Revision must be a full, lowercase 40-character Git commit SHA")
     generated, output = generated.resolve(), output.resolve()
@@ -24,6 +35,12 @@ def prepare(generated: Path, output: Path, revision: str) -> dict:
         marker = output / MARKER
         if not marker.is_file() or marker.read_text(encoding="utf-8") != MARKER_CONTENT:
             raise ValueError(f"Refusing to replace unowned Pages output: {output}")
+    if not avatars.is_file() or avatars.is_symlink():
+        raise ValueError(f"Missing or linked avatar CSV: {avatars}")
+    if avatars.resolve().is_relative_to(output):
+        raise ValueError("Avatar CSV input must not be inside Pages output")
+    avatar_content = avatars.read_bytes()
+    validate_avatars(avatar_content)
     manifest = json.loads((generated / "manifest.json").read_text(encoding="utf-8"))
     files = []
     for page in manifest["pages"]:
@@ -48,6 +65,7 @@ def prepare(generated: Path, output: Path, revision: str) -> dict:
     try:
         for path in files:
             shutil.copyfile(path, stage / path.name)
+        (stage / "avatars.csv").write_bytes(avatar_content)
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         (stage / ".nojekyll").touch()
         (stage / MARKER).write_text(MARKER_CONTENT, encoding="utf-8")
@@ -83,10 +101,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--generated", type=Path, default=root / "generated")
     parser.add_argument("--output", type=Path, default=root / "pages-site")
+    parser.add_argument("--avatars", type=Path, default=AVATARS)
     parser.add_argument("--revision", required=True)
     args = parser.parse_args()
     try:
-        manifest = prepare(args.generated, args.output, args.revision)
+        manifest = prepare(args.generated, args.output, args.revision, args.avatars)
     except Exception as exc:
         print(f"Pages preparation failed: {exc}", file=sys.stderr)
         return 1

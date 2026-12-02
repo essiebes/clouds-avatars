@@ -1,6 +1,6 @@
-# Poster assets
+# Hosted assets
 
-Push to `main` to build and deploy atlases to GitHub Pages.
+Push to `main` to build and deploy poster atlases and `avatars.csv` to GitHub Pages.
 Enable **Settings → Pages → Source: GitHub Actions** first.
 
 | Folder | Slots per atlas | Region |
@@ -31,6 +31,34 @@ Files are sorted by path. Images stay upright. Supply sRGB artwork.
 Overflow creates more pages so every image appears at least once. Shorter
 categories repeat to fill slots; empty categories remain white.
 
+## Avatar pedestals
+
+Edit the root `avatars.csv` to change the displayed avatars. Each row is
+`name;avtr_UUID`, using a real VRChat avatar ID. The name is just a readable label;
+rows fill the Unity Inspector pedestal list in order, left to right and then
+top to bottom. Names do not need to match GameObjects and may repeat.
+
+- Save as UTF-8 with a semicolon delimiter. The optional `name;id` header comes
+  first. Header and `#` comments do not consume pedestal slots.
+- Blank rows, `;` rows, empty IDs and malformed rows occupy their position and
+  use the shared **Fallback Avatar ID** with selection disabled. They do not
+  shift later rows. Missing rows also use the fallback; extra rows are ignored.
+- Valid IDs enable selection. An empty/header-only CSV puts all pedestals into
+  fallback mode. Download failure leaves scene IDs/settings untouched; after a
+  previous successful load, failure retains that last state.
+- Use `avtr_` plus a UUID in `8-4-4-4-12` hex format. Avoid multiline cells or
+  embedded semicolons.
+- Keep the CSV within 65,536 UTF-16 characters and 512 lines, including comments,
+  blank lines and a trailing newline. LF, CRLF and CR endings are accepted.
+
+Pages preparation checks only UTF-8 encoding and whole-document size/line limits,
+then copies the original CSV bytes unchanged to the site root next to the atlases.
+Bad or duplicate rows do not block deployment; the Unity loader handles them per
+pedestal. A missing CSV, invalid UTF-8, or exceeded document limit fails preparation
+without replacing the previous local Pages output. The same `main` push workflow
+hosts CSV edits; no separate deployment step is needed. The Unity loader is
+separate from this repository.
+
 ## Local use
 
 Python 3.11+:
@@ -46,19 +74,23 @@ python -I scripts/test_prepare_pages.py
 
 On Windows, create the environment with `py -3.11 -m venv .venv` and run
 `.venv/Scripts/python.exe -I scripts/build_atlases.py` directly.
+To prepare the local site after building, run
+`python -I scripts/prepare_pages.py --revision <full-lowercase-commit-SHA>`.
+It reads the root `avatars.csv` by default; `--avatars <path>` selects another CSV.
 
 `generated/` and `pages-site/` are ignored. Builds replace their previous output;
 do not store other files there. `--output` selects an alternate output directory.
 
 ## Hosting
 
-Atlas URLs stay fixed across deployments:
+Atlas and avatar CSV URLs stay fixed across deployments:
 
 ```text
 https://<owner>.github.io/<repository>/posters-small-2k-001.png
 https://<owner>.github.io/<repository>/posters-small-4k-001.png
 https://<owner>.github.io/<repository>/posters-large-2k-001.png
 https://<owner>.github.io/<repository>/posters-large-4k-001.png
+https://<owner>.github.io/<repository>/avatars.csv
 ```
 
 UdonSharp can use preconfigured URLs without reading a manifest. Page numbering
@@ -70,6 +102,6 @@ Updates replace images at the same URLs; caches may delay new artwork appearing.
 
 The landing page uses `noindex`; `robots.txt` requests no crawling. For project
 sites, robots rules must also be set at the domain root to take effect. This
-is not access control, and indexing of public PNG/JSON files cannot be guaranteed.
+is not access control, and indexing of public PNG/JSON/CSV files cannot be guaranteed.
 
 Pexels demo photos and license: [credits](DEMO-CREDITS.md).
