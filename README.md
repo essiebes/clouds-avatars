@@ -29,7 +29,10 @@ PNG, JPEG, WebP, BMP and single-frame TIFF are supported, including subfolders.
 Files are sorted by path. Images stay upright. Supply sRGB artwork.
 
 Overflow creates more pages so every image appears at least once. Shorter
-categories repeat to fill slots; empty categories remain white.
+categories repeat to fill slots; empty categories use the configured background.
+The `background` setting is `#262626` (dark grey) and also fills unused atlas space,
+letterboxing, and transparent image backgrounds. Edge padding copies poster edge
+pixels to prevent seams.
 
 ## Avatar pedestals
 

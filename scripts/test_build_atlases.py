@@ -105,10 +105,10 @@ class AtlasTests(unittest.TestCase):
         image.close()
         atlas = Image.new("RGB", (4096, 4096), "black")
         rect = (10, 10, 100, 100)
-        content = builder.paste_slot(atlas, path, rect, 2)
+        content = builder.paste_slot(atlas, path, rect, 2, background="#262626")
         self.assertEqual(content, (0, 37, 100, 25))
-        self.assertEqual(atlas.getpixel((60, 3990)), (255, 255, 255))
-        self.assertEqual(atlas.getpixel((60, 4030)), (127, 255, 127))
+        self.assertEqual(atlas.getpixel((60, 3990)), (38, 38, 38))
+        self.assertEqual(atlas.getpixel((60, 4030)), (19, 147, 19))
         atlas.close()
         jpeg = self.root / "Medium Posters" / "oriented.jpg"
         image = Image.new("RGB", (30, 10), "red")
